@@ -11,6 +11,7 @@ import 'models/editor_project.dart';
 import 'account/account_security_screen.dart';
 import 'account/account_premium_page.dart';
 import 'services/project_store.dart';
+import 'services/project_media_store.dart';
 import 'services/smart_shield_manager.dart';
 import 'editor/session_timeline_editor.dart';
 import 'editor/magiciaedit_panel.dart';
@@ -559,10 +560,10 @@ class _HomePageState extends State<HomePage> {
       );
       // Imported source media is app-owned and scoped to this project.
       // Remove it only after the project record has been deleted successfully.
-      final ownedMedia = Directory('${directory.path}/editore_media/${saved.id}');
-      if (await ownedMedia.exists()) {
-        await ownedMedia.delete(recursive: true);
-      }
+      await const ProjectMediaStore().deleteProjectMedia(
+        projectId: saved.id,
+        rootDirectory: Directory('${directory.path}/editore_media'),
+      );
       if (!mounted) return;
       final wasOpen = project.id == saved.id;
       final oldVideo = wasOpen ? videoController : null;
@@ -704,28 +705,14 @@ class _HomePageState extends State<HomePage> {
   ) async {
     final sourcePath = selected.path;
     if (sourcePath == null || sourcePath.isEmpty) return null;
-
-    final source = File(sourcePath);
-    if (!await source.exists()) return null;
-
     final support = await getApplicationSupportDirectory();
-    final projectMedia = Directory('${support.path}/editore_media/$projectId');
-    await projectMedia.create(recursive: true);
-
-    final originalName = selected.name.trim();
-    final safeName = originalName
-        .replaceAll(RegExp(r'[^a-zA-Z0-9._-]+'), '_')
-        .replaceAll(RegExp(r'^\.+'), '');
-    final filename = safeName.isEmpty ? 'media' : safeName;
-    final dot = filename.lastIndexOf('.');
-    final extension = dot > 0 ? filename.substring(dot) : '';
-    final stem = dot > 0 ? filename.substring(0, dot) : filename;
-    final destination = File(
-      '${projectMedia.path}/${stem}_${DateTime.now().microsecondsSinceEpoch}$extension',
+    final copied = await const ProjectMediaStore().copyIntoProject(
+      projectId: projectId,
+      source: File(sourcePath),
+      originalName: selected.name,
+      rootDirectory: Directory('${support.path}/editore_media'),
     );
-
-    await source.copy(destination.path);
-    return destination.path;
+    return copied?.path;
   }
 
   Future<void> importMedia({bool photosOnly = false, int? maxFiles}) async {
