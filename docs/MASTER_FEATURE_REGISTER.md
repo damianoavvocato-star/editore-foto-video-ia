@@ -563,3 +563,6 @@ Il campo delle lingue di destinazione accetta codici separati da virgole, normal
 
 
 > **Chiarimento 2 dicembre 2026:** il 32,76% e il 65% citati nelle note precedenti sono stime storiche provvisorie, non una misurazione corrente certificata. Prima di dichiarare una percentuale attuale va ricostruita la metrica dai criteri e dalle evidenze di ogni voce; il gate di campagna resta pianificato al 35% dopo tale ricostruzione.
+
+
+> **2 dicembre 2026 — media sorgente per progetto:** l'importazione copia i file selezionati in storage privato dell'app, in una cartella isolata per progetto; le clip usano il percorso della copia. La cancellazione del progetto elimina soltanto la propria cartella media. Aggiunti test di regressione per copia, sanitizzazione/ID e cleanup selettivo, **non eseguiti** in attesa del gate 35%. I progetti legacy non vengono migrati automaticamente e la riapertura/player multi-media resta da verificare: P1-08 resta `partial`.
