@@ -299,3 +299,12 @@ La risposta API dei diritti account viene validata prima di costruire `UserEntit
 ### Chiarimento misurazione avanzamento — 2 dicembre 2026
 
 Le percentuali **32,76%** e **65%** presenti nelle note storiche sono entrambe stime provvisorie riferite a momenti e criteri differenti; nessuna delle due è una misurazione attuale certificata. Non usarle per dichiarare il completamento o per promuovere voci del registro. Il prossimo gate di campagna resta pianificato al 35%, ma prima di presentare una percentuale corrente occorre ricostruire il conteggio dai criteri e dalle prove del registro maestro. Fino ad allora lo stato viene comunicato per attività e verifiche effettive.
+
+
+### Editor core — archiviazione privata dei media importati (2 dicembre 2026)
+
+- L'importazione ora copia i file selezionati dal file picker in una directory privata dell'app, separata per ID progetto, prima di creare le clip della timeline. Le clip puntano alla copia gestita dall'app e non alla posizione temporanea fornita dal selettore.
+- Aggiunto `ProjectMediaStore`: verifica gli ID progetto, normalizza i nomi file, evita collisioni e gestisce la cancellazione ricorsiva della sola cartella media appartenente al progetto eliminato.
+- La cancellazione dei media viene eseguita dopo la cancellazione riuscita del record progetto; i file degli altri progetti restano isolati.
+- Aggiunti test di regressione per copia, nomi sanitizzati, ID non sicuri e cancellazione selettiva. **Non eseguiti**, nel rispetto del gate di test al 35%; nessuna analisi Flutter o build avviata.
+- I progetti creati prima di questa modifica possono ancora contenere percorsi sorgente esterni e non vengono migrati automaticamente in questo blocco. P1-08 resta `partial` fino a test della migrazione/riapertura, preview di tutti i tipi media, autosalvataggio e verifica su dispositivo.
