@@ -284,3 +284,13 @@ La coda serializza le scritture per progetto e deve rimanere utilizzabile anche 
 
 ### Robustezza dei dati entitlement
 La risposta API dei diritti account viene validata prima di costruire `UserEntitlement`: ID non vuoti, livello e origine riconosciuti, timestamp di scadenza stringa e valido. I payload malformati generano `FormatException` invece di errori di cast o lookup enum non uniformi. I test di regressione sono stati aggiunti e saranno eseguiti alla soglia concordata del 35%.
+
+
+### Editor core — validazione dei progetti ripristinati (2 dicembre 2026)
+
+- La deserializzazione dei progetti ora rifiuta dimensioni non positive o oltre 16384 px e frequenze fuori dall'intervallo 1–120 fps.
+- Le clip ripristinate devono avere ID e sorgente non vuoti, inizio/offset non negativi, durata positiva, fine entro il limite della timeline, velocità finita tra 0,25× e 4× e transizioni ammesse entro 10 secondi.
+- I keyframe oltre la durata della clip, le strutture JSON con tipi errati e gli ID duplicati di tracce/clip vengono rifiutati con `FormatException`, consentendo a `ProjectStore` di tentare il recupero dal backup invece di aprire dati incoerenti.
+- La compatibilità schema v1 è mantenuta: i campi opzionali mancanti continuano a usare i valori predefiniti esistenti.
+- Aggiunti test di regressione per i casi non validi. **Non eseguiti**: il piano di lavoro rinvia la campagna completa al prossimo gate concordato; nessun test o analisi Flutter viene dichiarato superato.
+- P1-08 resta `partial`: validazione del modello e persistenza locale non certificano ancora importazione completa, preview/player, gesture, autosalvataggio su dispositivo e prova reale Android.
