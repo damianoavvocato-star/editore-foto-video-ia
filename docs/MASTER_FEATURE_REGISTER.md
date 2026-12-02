@@ -560,3 +560,6 @@ Il campo delle lingue di destinazione accetta codici separati da virgole, normal
 
 
 > **2 dicembre 2026 — hardening restore editor:** la deserializzazione schema v1 rifiuta valori fuori range per dimensioni/FPS/clip/keyframe/transizioni e ID duplicati; aggiunti test di regressione non ancora eseguiti. P1-08 resta `partial` fino a verifica completa di editor, import, player, autosave e device.
+
+
+> **Chiarimento 2 dicembre 2026:** il 32,76% e il 65% citati nelle note precedenti sono stime storiche provvisorie, non una misurazione corrente certificata. Prima di dichiarare una percentuale attuale va ricostruita la metrica dai criteri e dalle evidenze di ogni voce; il gate di campagna resta pianificato al 35% dopo tale ricostruzione.
