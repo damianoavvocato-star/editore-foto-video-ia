@@ -5,6 +5,49 @@ enum MediaKind { video, image, audio, text }
 /// Animatable clip properties stored in project-local timeline time.
 enum KeyframeProperty { positionX, positionY, scale, rotation, opacity }
 
+const int _maxTimelineMs = (1 << 31) - 1;
+
+int _readIntField(
+  Map<String, dynamic> json,
+  String key, {
+  required int fallback,
+  required int min,
+  required int max,
+}) {
+  final raw = json[key];
+  if (raw == null) return fallback;
+  if (raw is! int || raw < min || raw > max) {
+    throw FormatException('Valore intero non valido: $key');
+  }
+  return raw;
+}
+
+double _readDoubleField(
+  Map<String, dynamic> json,
+  String key, {
+  required double fallback,
+  required double min,
+  required double max,
+}) {
+  final raw = json[key];
+  if (raw == null) return fallback;
+  if (raw is! num ||
+      !raw.toDouble().isFinite ||
+      raw.toDouble() < min ||
+      raw.toDouble() > max) {
+    throw FormatException('Valore numerico non valido: $key');
+  }
+  return raw.toDouble();
+}
+
+String _readRequiredString(Map<String, dynamic> json, String key) {
+  final raw = json[key];
+  if (raw is! String || raw.trim().isEmpty) {
+    throw FormatException('Testo obbligatorio non valido: $key');
+  }
+  return raw;
+}
+
 class EditorKeyframe {
   const EditorKeyframe({
     required this.timeMs,
@@ -176,26 +219,74 @@ class EditorClip {
         'colorGrade': colorGrade.toJson(),
       };
 
-  factory EditorClip.fromJson(Map<String, dynamic> json) => EditorClip(
-        id: json['id'] as String,
-        source: json['source'] as String,
-        kind: _mediaKindFromJson(json['kind']),
-        startMs: json['startMs'] as int? ?? 0,
-        durationMs: json['durationMs'] as int? ?? 3000,
-        sourceStartMs: json['sourceStartMs'] as int? ?? 0,
-        title: json['title'] as String? ?? '',
-        speed: (json['speed'] as num?)?.toDouble() ?? 1,
-        transitionAfterMs: json['transitionAfterMs'] as int? ?? 0,
-        transitionAfter: json['transitionAfter'] as String? ?? 'fade',
-        keyframes: (json['keyframes'] as List<dynamic>? ?? [])
-            .map((item) => EditorKeyframe.fromJson(item as Map<String, dynamic>))
-            .toList(),
-        colorGrade: json['colorGrade'] == null
-            ? const ClipColorGrade()
-            : ClipColorGrade.fromJson(
-                json['colorGrade'] as Map<String, dynamic>,
-              ),
-      );
+  factory EditorClip.fromJson(Map<String, dynamic> json) {
+    final startMs = _readIntField(
+      json, 'startMs', fallback: 0, min: 0, max: _maxTimelineMs,
+    );
+    final durationMs = _readIntField(
+      json, 'durationMs', fallback: 3000, min: 1, max: _maxTimelineMs,
+    );
+    if (startMs > _maxTimelineMs - durationMs) {
+      throw const FormatException('La clip supera la durata massima della timeline.');
+    }
+    final sourceStartMs = _readIntField(
+      json, 'sourceStartMs', fallback: 0, min: 0, max: _maxTimelineMs,
+    );
+    final speed = _readDoubleField(
+      json, 'speed', fallback: 1, min: 0.25, max: 4,
+    );
+    final transitionAfterMs = _readIntField(
+      json, 'transitionAfterMs', fallback: 0, min: 0, max: 10000,
+    );
+    final transitionAfter = json['transitionAfter'] ?? 'fade';
+    const allowedTransitions = {
+      'fade', 'wipeleft', 'wiperight', 'slideleft', 'slideright',
+      'circleopen', 'circleclose', 'dissolve',
+    };
+    if (transitionAfter is! String ||
+        !allowedTransitions.contains(transitionAfter)) {
+      throw const FormatException('Transizione clip non supportata.');
+    }
+
+    final rawKeyframes = json['keyframes'];
+    if (rawKeyframes != null && rawKeyframes is! List) {
+      throw const FormatException('Elenco keyframe non valido.');
+    }
+    final keyframes = (rawKeyframes as List<dynamic>? ?? [])
+        .map((item) {
+          if (item is! Map<String, dynamic>) {
+            throw const FormatException('Keyframe non valido.');
+          }
+          final keyframe = EditorKeyframe.fromJson(item);
+          if (keyframe.timeMs > durationMs) {
+            throw const FormatException('Keyframe oltre la durata della clip.');
+          }
+          return keyframe;
+        })
+        .toList();
+
+    final rawColorGrade = json['colorGrade'];
+    if (rawColorGrade != null && rawColorGrade is! Map<String, dynamic>) {
+      throw const FormatException('Impostazioni colore non valide.');
+    }
+
+    return EditorClip(
+      id: _readRequiredString(json, 'id'),
+      source: _readRequiredString(json, 'source'),
+      kind: _mediaKindFromJson(json['kind']),
+      startMs: startMs,
+      durationMs: durationMs,
+      sourceStartMs: sourceStartMs,
+      title: json['title'] as String? ?? '',
+      speed: speed,
+      transitionAfterMs: transitionAfterMs,
+      transitionAfter: transitionAfter,
+      keyframes: keyframes,
+      colorGrade: rawColorGrade == null
+          ? const ClipColorGrade()
+          : ClipColorGrade.fromJson(rawColorGrade),
+    );
+  }
 }
 
 class EditorTrack {
@@ -238,16 +329,33 @@ class EditorTrack {
         'clips': clips.map((clip) => clip.toJson()).toList(),
       };
 
-  factory EditorTrack.fromJson(Map<String, dynamic> json) => EditorTrack(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        kind: _mediaKindFromJson(json['kind']),
-        muted: json['muted'] as bool? ?? false,
-        locked: json['locked'] as bool? ?? false,
-        clips: (json['clips'] as List<dynamic>? ?? [])
-            .map((clip) => EditorClip.fromJson(clip as Map<String, dynamic>))
-            .toList(),
-      );
+  factory EditorTrack.fromJson(Map<String, dynamic> json) {
+    final rawClips = json['clips'];
+    if (rawClips != null && rawClips is! List) {
+      throw const FormatException('Elenco clip non valido.');
+    }
+    final clips = (rawClips as List<dynamic>? ?? [])
+        .map((clip) {
+          if (clip is! Map<String, dynamic>) {
+            throw const FormatException('Clip non valida.');
+          }
+          return EditorClip.fromJson(clip);
+        })
+        .toList();
+    final muted = json['muted'] ?? false;
+    final locked = json['locked'] ?? false;
+    if (muted is! bool || locked is! bool) {
+      throw const FormatException('Stato traccia non valido.');
+    }
+    return EditorTrack(
+      id: _readRequiredString(json, 'id'),
+      name: _readRequiredString(json, 'name'),
+      kind: _mediaKindFromJson(json['kind']),
+      muted: muted,
+      locked: locked,
+      clips: clips,
+    );
+  }
 }
 
 class EditorProject {
@@ -303,15 +411,43 @@ class EditorProject {
     if (schemaVersion is! int || schemaVersion != 1) {
       throw FormatException('Versione progetto non supportata: $schemaVersion');
     }
+    final width = _readIntField(
+      json, 'width', fallback: 1080, min: 1, max: 16384,
+    );
+    final height = _readIntField(
+      json, 'height', fallback: 1920, min: 1, max: 16384,
+    );
+    final fps = _readIntField(
+      json, 'fps', fallback: 30, min: 1, max: 120,
+    );
+    final rawTracks = json['tracks'];
+    if (rawTracks != null && rawTracks is! List) {
+      throw const FormatException('Elenco tracce non valido.');
+    }
+    final tracks = (rawTracks as List<dynamic>? ?? [])
+        .map((track) {
+          if (track is! Map<String, dynamic>) {
+            throw const FormatException('Traccia non valida.');
+          }
+          return EditorTrack.fromJson(track);
+        })
+        .toList();
+    final trackIds = tracks.map((track) => track.id).toSet();
+    if (trackIds.length != tracks.length) {
+      throw const FormatException('Gli identificativi delle tracce devono essere univoci.');
+    }
+    final clipIds = tracks.expand((track) => track.clips)
+        .map((clip) => clip.id).toList();
+    if (clipIds.toSet().length != clipIds.length) {
+      throw const FormatException('Gli identificativi delle clip devono essere univoci.');
+    }
     return EditorProject(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        width: json['width'] as int? ?? 1080,
-        height: json['height'] as int? ?? 1920,
-        fps: json['fps'] as int? ?? 30,
-        tracks: (json['tracks'] as List<dynamic>? ?? [])
-            .map((track) => EditorTrack.fromJson(track as Map<String, dynamic>))
-            .toList(),
-      );
+      id: _readRequiredString(json, 'id'),
+      name: _readRequiredString(json, 'name'),
+      width: width,
+      height: height,
+      fps: fps,
+      tracks: tracks,
+    );
   }
 }
