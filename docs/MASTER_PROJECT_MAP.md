@@ -294,3 +294,8 @@ La risposta API dei diritti account viene validata prima di costruire `UserEntit
 - La compatibilità schema v1 è mantenuta: i campi opzionali mancanti continuano a usare i valori predefiniti esistenti.
 - Aggiunti test di regressione per i casi non validi. **Non eseguiti**: il piano di lavoro rinvia la campagna completa al prossimo gate concordato; nessun test o analisi Flutter viene dichiarato superato.
 - P1-08 resta `partial`: validazione del modello e persistenza locale non certificano ancora importazione completa, preview/player, gesture, autosalvataggio su dispositivo e prova reale Android.
+
+
+### Chiarimento misurazione avanzamento — 2 dicembre 2026
+
+Le percentuali **32,76%** e **65%** presenti nelle note storiche sono entrambe stime provvisorie riferite a momenti e criteri differenti; nessuna delle due è una misurazione attuale certificata. Non usarle per dichiarare il completamento o per promuovere voci del registro. Il prossimo gate di campagna resta pianificato al 35%, ma prima di presentare una percentuale corrente occorre ricostruire il conteggio dai criteri e dalle prove del registro maestro. Fino ad allora lo stato viene comunicato per attività e verifiche effettive.
