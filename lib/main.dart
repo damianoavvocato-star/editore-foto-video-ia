@@ -557,6 +557,12 @@ class _HomePageState extends State<HomePage> {
         saved.id,
         Directory('${directory.path}/editore_progetti'),
       );
+      // Imported source media is app-owned and scoped to this project.
+      // Remove it only after the project record has been deleted successfully.
+      final ownedMedia = Directory('${directory.path}/editore_media/${saved.id}');
+      if (await ownedMedia.exists()) {
+        await ownedMedia.delete(recursive: true);
+      }
       if (!mounted) return;
       final wasOpen = project.id == saved.id;
       final oldVideo = wasOpen ? videoController : null;
@@ -692,6 +698,36 @@ class _HomePageState extends State<HomePage> {
     await oldAudio?.dispose();
   }
 
+  Future<String?> _copyImportedMedia(
+    String projectId,
+    PlatformFile selected,
+  ) async {
+    final sourcePath = selected.path;
+    if (sourcePath == null || sourcePath.isEmpty) return null;
+
+    final source = File(sourcePath);
+    if (!await source.exists()) return null;
+
+    final support = await getApplicationSupportDirectory();
+    final projectMedia = Directory('${support.path}/editore_media/$projectId');
+    await projectMedia.create(recursive: true);
+
+    final originalName = selected.name.trim();
+    final safeName = originalName
+        .replaceAll(RegExp(r'[^a-zA-Z0-9._-]+'), '_')
+        .replaceAll(RegExp(r'^\.+'), '');
+    final filename = safeName.isEmpty ? 'media' : safeName;
+    final dot = filename.lastIndexOf('.');
+    final extension = dot > 0 ? filename.substring(dot) : '';
+    final stem = dot > 0 ? filename.substring(0, dot) : filename;
+    final destination = File(
+      '${projectMedia.path}/${stem}_${DateTime.now().microsecondsSinceEpoch}$extension',
+    );
+
+    await source.copy(destination.path);
+    return destination.path;
+  }
+
   Future<void> importMedia({bool photosOnly = false, int? maxFiles}) async {
     final result = await FilePicker.platform.pickFiles(
       type: photosOnly ? FileType.image : FileType.custom,
@@ -741,8 +777,10 @@ class _HomePageState extends State<HomePage> {
 
     for (var i = 0; i < selectedFiles.length; i++) {
       final file = selectedFiles[i];
-      final path = file.path;
-
+      // File-picker URIs may point to temporary/cache locations. Copy every
+      // accepted source into app-private storage so projects survive restarts
+      // and the original provider can be disconnected or the source moved.
+      final path = await _copyImportedMedia(updatedProject.id, file);
       if (path == null) continue;
 
       final isVideo = _isVideo(file.name);
