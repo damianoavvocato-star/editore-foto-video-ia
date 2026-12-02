@@ -715,6 +715,15 @@ class _HomePageState extends State<HomePage> {
     return copied?.path;
   }
 
+  Future<void> _discardImportedMediaCopy(String path) async {
+    try {
+      final copiedFile = File(path);
+      if (await copiedFile.exists()) await copiedFile.delete();
+    } on FileSystemException {
+      // A failed cleanup must not interrupt the remaining import batch.
+    }
+  }
+
   Future<void> importMedia({bool photosOnly = false, int? maxFiles}) async {
     final result = await FilePicker.platform.pickFiles(
       type: photosOnly ? FileType.image : FileType.custom,
@@ -791,6 +800,7 @@ class _HomePageState extends State<HomePage> {
         } catch (_) {
           await candidateController?.dispose();
           candidateController = null;
+          await _discardImportedMediaCopy(path);
           continue;
         }
       }
@@ -807,6 +817,7 @@ class _HomePageState extends State<HomePage> {
         } catch (_) {
           await candidateAudioPlayer?.dispose();
           candidateAudioPlayer = null;
+          await _discardImportedMediaCopy(path);
           continue;
         }
       }
