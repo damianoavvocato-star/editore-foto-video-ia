@@ -566,3 +566,6 @@ Il campo delle lingue di destinazione accetta codici separati da virgole, normal
 
 
 > **2 dicembre 2026 — media sorgente per progetto:** l'importazione copia i file selezionati in storage privato dell'app, in una cartella isolata per progetto; le clip usano il percorso della copia. La cancellazione del progetto elimina soltanto la propria cartella media. Aggiunti test di regressione per copia, sanitizzazione/ID e cleanup selettivo, **non eseguiti** in attesa del gate 35%. I progetti legacy non vengono migrati automaticamente e la riapertura/player multi-media resta da verificare: P1-08 resta `partial`.
+
+
+> **14 dicembre 2026 — riapertura e anteprima:** aggiunta migrazione al primo caricamento dei media legacy esterni nello storage privato del progetto, senza cancellare le sorgenti originali; i percorsi già gestiti non vengono ricopiati. La selezione di una clip dalla timeline aggiorna l'anteprima immagini/video/audio. Test di migrazione/idempotenza/sorgente mancante aggiunti ma non eseguiti. Restano da verificare compilazione e funzionamento su dispositivo; P1-08 resta `partial`.
