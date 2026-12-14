@@ -41,6 +41,35 @@ class ProjectMediaStore {
     }
   }
 
+  /// Copies a legacy external source into this project's private media folder.
+  /// Already-owned files are returned unchanged.
+  Future<String?> migrateLegacySource({
+    required String projectId,
+    required String sourcePath,
+    required Directory rootDirectory,
+  }) async {
+    if (!_isSafeProjectId(projectId) || sourcePath.trim().isEmpty) return null;
+    final source = File(sourcePath);
+    if (!await source.exists()) return null;
+
+    final projectDirectory = Directory('${rootDirectory.absolute.path}/$projectId');
+    final absoluteSource = source.absolute.path;
+    final absoluteProject = projectDirectory.absolute.path;
+    if (absoluteSource == absoluteProject ||
+        absoluteSource.startsWith('$absoluteProject${Platform.pathSeparator}')) {
+      return absoluteSource;
+    }
+
+    return (await copyIntoProject(
+      projectId: projectId,
+      source: source,
+      originalName: source.uri.pathSegments.isEmpty
+          ? 'legacy_media'
+          : Uri.decodeComponent(source.uri.pathSegments.last),
+      rootDirectory: rootDirectory,
+    ))?.path;
+  }
+
   Future<void> deleteProjectMedia({
     required String projectId,
     required Directory rootDirectory,
