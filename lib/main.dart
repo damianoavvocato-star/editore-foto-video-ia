@@ -642,7 +642,7 @@ class _HomePageState extends State<HomePage> {
 
     if (!changed) return saved;
     final migrated = saved.copyWith(tracks: migratedTracks);
-    await _persistProject(migrated);
+    if (!await _persistProject(migrated)) return saved;
     return migrated;
   }
 
