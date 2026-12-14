@@ -179,6 +179,7 @@ class EditorClip {
   int get endMs => startMs + durationMs;
 
   EditorClip copyWith({
+    String? source,
     int? startMs,
     int? durationMs,
     int? sourceStartMs,
@@ -191,7 +192,7 @@ class EditorClip {
   }) =>
       EditorClip(
         id: id,
-        source: source,
+        source: source ?? this.source,
         kind: kind,
         startMs: startMs ?? this.startMs,
         durationMs: durationMs ?? this.durationMs,
