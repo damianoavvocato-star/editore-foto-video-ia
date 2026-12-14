@@ -10,11 +10,13 @@ class SessionTimelineEditor extends StatefulWidget {
     super.key,
     required this.project,
     this.onProjectChanged,
+    this.onClipSelected,
     this.languageCode = 'it',
   });
 
   final EditorProject project;
   final ValueChanged<EditorProject>? onProjectChanged;
+  final ValueChanged<EditorClip>? onClipSelected;
   final String languageCode;
 
   @override
@@ -396,7 +398,10 @@ class _SessionTimelineEditorState extends State<SessionTimelineEditor> {
         TimelinePanel(
           tracks: _session.project.tracks,
           playheadMs: _session.playheadMs,
-          onClipSelected: _session.selectClip,
+          onClipSelected: (clip) {
+            _session.selectClip(clip);
+            widget.onClipSelected?.call(clip);
+          },
           onPlayheadChanged: _session.setPlayhead,
           title: _t('timeline'),
           selectedClipId: _session.selectedClipId,
