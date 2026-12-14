@@ -706,7 +706,9 @@ class _HomePageState extends State<HomePage> {
           ? 'media'
           : Uri.decodeComponent(source.uri.pathSegments.last);
       final preview = PlatformFile(
-        name: clip.title.isNotEmpty ? clip.title : filename,
+        // Keep the real extension so the preview renderer can identify media
+        // even when a clip has a custom display title.
+        name: filename,
         size: await source.length(),
         path: source.path,
       );
