@@ -308,3 +308,12 @@ Le percentuali **32,76%** e **65%** presenti nelle note storiche sono entrambe s
 - La cancellazione dei media viene eseguita dopo la cancellazione riuscita del record progetto; i file degli altri progetti restano isolati.
 - Aggiunti test di regressione per copia, nomi sanitizzati, ID non sicuri e cancellazione selettiva. **Non eseguiti**, nel rispetto del gate di test al 35%; nessuna analisi Flutter o build avviata.
 - I progetti creati prima di questa modifica possono ancora contenere percorsi sorgente esterni e non vengono migrati automaticamente in questo blocco. P1-08 resta `partial` fino a test della migrazione/riapertura, preview di tutti i tipi media, autosalvataggio e verifica su dispositivo.
+
+
+### Riapertura progetti legacy e anteprima dalla timeline (14 dicembre 2026)
+
+- Aggiunta migrazione al primo caricamento dei percorsi media esterni dei vecchi progetti verso lo storage privato per progetto. La copia originale non viene modificata; i percorsi delle clip vengono aggiornati e salvati nel progetto. I percorsi già appartenenti alla cartella privata vengono mantenuti senza una seconda copia.
+- Se il file legacy non esiste più, la clip resta nel progetto e viene saltata nella scelta dell'anteprima iniziale; se nessuna sorgente è disponibile, il progetto si apre comunque con un messaggio esplicito.
+- La selezione di una clip nella timeline ora notifica la schermata editor e aggiorna l'anteprima per immagini, video e audio. Il nome tecnico del file conserva l'estensione reale anche quando il titolo visualizzato della clip è personalizzato.
+- Aggiunti test per migrazione singola, conservazione del file originale, idempotenza e sorgente mancante. **Non eseguiti**: il gate di test concordato non è stato ancora raggiunto. Nessuna build APK.
+- Restano da verificare con Flutter SDK: compilazione, test completi, decodifica di formati reali, selezione rapida ripetuta di clip, e migrazione di progetti su dispositivo. P1-08 resta `partial`.
