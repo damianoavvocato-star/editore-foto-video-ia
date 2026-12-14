@@ -613,56 +613,114 @@ class _HomePageState extends State<HomePage> {
     if (mounted) _message(message);
   }
 
-  Future<void> _openSavedProject(EditorProject saved) async {
-    final clips = saved.tracks
-        .expand((track) => track.clips)
-        .where((clip) => clip.kind != MediaKind.text)
-        .toList()
-      ..sort((a, b) => a.startMs.compareTo(b.startMs));
+  Future<EditorProject> _migrateLegacyProjectMedia(
+    EditorProject saved,
+  ) async {
+    final support = await getApplicationSupportDirectory();
+    final root = Directory('${support.path}/editore_media');
+    final store = const ProjectMediaStore();
+    var changed = false;
+    final migratedTracks = <EditorTrack>[];
 
-    if (clips.isEmpty) {
-      await _activateSavedProject(
-        saved: saved,
-        message: 'Progetto caricato. Non contiene ancora file multimediali.',
-      );
-      return;
+    for (final track in saved.tracks) {
+      final migratedClips = <EditorClip>[];
+      for (final clip in track.clips) {
+        final migratedPath = await store.migrateLegacySource(
+          projectId: saved.id,
+          sourcePath: clip.source,
+          rootDirectory: root,
+        );
+        if (migratedPath != null && migratedPath != clip.source) {
+          migratedClips.add(clip.copyWith(source: migratedPath));
+          changed = true;
+        } else {
+          migratedClips.add(clip);
+        }
+      }
+      migratedTracks.add(track.copyWith(clips: migratedClips));
     }
 
-    final source = File(clips.first.source);
+    if (!changed) return saved;
+    final migrated = saved.copyWith(tracks: migratedTracks);
+    await _persistProject(migrated);
+    return migrated;
+  }
+
+  Future<void> _openSavedProject(EditorProject saved) async {
+    try {
+      final migrated = await _migrateLegacyProjectMedia(saved);
+      final clips = migrated.tracks
+          .expand((track) => track.clips)
+          .where((clip) => clip.kind != MediaKind.text)
+          .toList()
+        ..sort((a, b) => a.startMs.compareTo(b.startMs));
+
+      EditorClip? firstAvailable;
+      for (final clip in clips) {
+        if (await File(clip.source).exists()) {
+          firstAvailable = clip;
+          break;
+        }
+      }
+
+      if (firstAvailable == null) {
+        await _activateSavedProject(
+          saved: migrated,
+          message: clips.isEmpty
+              ? 'Progetto caricato. Non contiene ancora file multimediali.'
+              : 'Progetto caricato, ma i file multimediali originali non sono disponibili.',
+        );
+        return;
+      }
+
+      await _openTimelineClip(firstAvailable, projectOverride: migrated);
+    } catch (error) {
+      if (mounted) _message('Impossibile recuperare il progetto: $error');
+    }
+  }
+
+  Future<void> _openTimelineClip(
+    EditorClip clip, {
+    EditorProject? projectOverride,
+  }) async {
+    if (clip.kind == MediaKind.text) return;
+    final activeProject = projectOverride ?? project;
+    final source = File(clip.source);
     if (!await source.exists()) {
-      await _activateSavedProject(
-        saved: saved,
-        message: 'Progetto aperto, ma il file sorgente non è disponibile.',
-      );
+      if (mounted) _message('Il file di questa clip non è disponibile.');
       return;
     }
 
     VideoPlayerController? nextVideo;
     AudioPlayer? nextAudio;
     try {
-      if (clips.first.kind == MediaKind.video) {
+      if (clip.kind == MediaKind.video) {
         nextVideo = VideoPlayerController.file(source);
         await nextVideo.initialize();
-      } else if (clips.first.kind == MediaKind.audio) {
+      } else if (clip.kind == MediaKind.audio) {
         nextAudio = AudioPlayer();
         await nextAudio.setFilePath(source.path);
       }
+
+      final filename = source.uri.pathSegments.isEmpty
+          ? 'media'
+          : Uri.decodeComponent(source.uri.pathSegments.last);
       final preview = PlatformFile(
-        name: source.uri.pathSegments.last,
+        name: clip.title.isNotEmpty ? clip.title : filename,
         size: await source.length(),
         path: source.path,
       );
       await _activateSavedProject(
-        saved: saved,
+        saved: activeProject,
         preview: preview,
         nextVideo: nextVideo,
         nextAudio: nextAudio,
-        message: 'Progetto caricato.',
+        message: 'Anteprima aggiornata: ${clip.title.isEmpty ? filename : clip.title}',
       );
     } catch (error) {
       await nextVideo?.dispose();
       await nextAudio?.dispose();
-      if (mounted) _message('Impossibile aprire il progetto: $error');
+      if (mounted) _message('Impossibile visualizzare questa clip: $error');
     }
   }
 
@@ -1308,6 +1366,7 @@ class _HomePageState extends State<HomePage> {
               key: ValueKey(project.id),
               project: project,
               onProjectChanged: _handleProjectChanged,
+              onClipSelected: _openTimelineClip,
               languageCode: widget.language.name,
             ),
           )
