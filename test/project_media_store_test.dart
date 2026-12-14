@@ -53,6 +53,41 @@ void main() {
     expect(await Directory('${temporary.path}/outside').exists(), isFalse);
   });
 
+  test('migrates a legacy external file once and keeps its source intact', () async {
+    final legacy = Directory('${temporary.path}/legacy')..createSync();
+    final source = File('${legacy.path}/old-photo.jpg');
+    await source.writeAsString('legacy-photo');
+
+    final migratedPath = await store.migrateLegacySource(
+      projectId: 'project_legacy',
+      sourcePath: source.path,
+      rootDirectory: mediaRoot,
+    );
+    final repeatedPath = await store.migrateLegacySource(
+      projectId: 'project_legacy',
+      sourcePath: migratedPath!,
+      rootDirectory: mediaRoot,
+    );
+
+    expect(migratedPath, isNot(source.path));
+    expect(await File(migratedPath).readAsString(), 'legacy-photo');
+    expect(await source.exists(), isTrue);
+    expect(repeatedPath, migratedPath);
+    expect(
+      (await Directory('${mediaRoot.path}/project_legacy').list().toList()),
+      hasLength(1),
+    );
+  });
+
+  test('does not migrate a missing legacy source', () async {
+    final result = await store.migrateLegacySource(
+      projectId: 'project_missing',
+      sourcePath: '${temporary.path}/does-not-exist.mp4',
+      rootDirectory: mediaRoot,
+    );
+    expect(result, isNull);
+  });
+
   test('deletes only media owned by the requested project', () async {
     final first = Directory('${mediaRoot.path}/project_a')..createSync();
     final second = Directory('${mediaRoot.path}/project_b')..createSync();
